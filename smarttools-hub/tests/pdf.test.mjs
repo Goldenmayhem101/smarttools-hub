@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { loadGroup } from './load.mjs';
+const lib = loadGroup('pdf', { TextEncoder });
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+t('parseRanges', () => { assert.equal(JSON.stringify(lib.parseRanges('1-3, 5, 8-9', 10)), '[1,2,3,5,8,9]'); assert.equal(JSON.stringify(lib.parseRanges(' 2 ', 5)), '[2]'); });
+t('parseRanges errors', () => { for (const bad of ['', 'a', '0', '1-', '3-1', '11', '1-20', '1,,x']) assert.throws(() => lib.parseRanges(bad, 10), undefined, bad); });
+t('describePages', () => { assert.equal(lib.describePages([1, 2, 3, 5, 7, 8]), '1-3, 5, 7-8'); assert.equal(lib.describePages([4]), '4'); });
+t('crc32', () => assert.equal(lib.crc32(new TextEncoder().encode('123456789')), 0xCBF43926));
+t('fitBox', () => { const f = lib.fitBox(200, 100, 100, 100); assert.equal(f.w, 100); assert.equal(f.h, 50); assert.equal(f.y, 25); });
+t('zip written', () => { const z = lib.zip([{ name: 'a.txt', data: new TextEncoder().encode('hello') }, { name: 'dir/b é.txt', data: new TextEncoder().encode('world!!') }]); fs.writeFileSync(new URL('./out.zip', import.meta.url), z); });
+console.log(n, 'tests passed');

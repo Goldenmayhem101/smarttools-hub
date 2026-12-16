@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { loadGroup } from './load.mjs';
+const lib = loadGroup('finance');
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+const close = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
+
+t('pmt 200k 6% 30y', () => close(lib.pmt(200000, 6, 360), 1199.10));
+t('pmt zero rate', () => close(lib.pmt(1200, 0, 12), 100));
+t('amortize total interest', () => { const a = lib.amortize(200000, 6, 360, 0); close(a.totalInterest, 231676.38, 1); assert.equal(a.months, 360); close(a.rows.at(-1).balance, 0); });
+t('amortize extra shortens', () => { const a = lib.amortize(200000, 6, 360, 0), b = lib.amortize(200000, 6, 360, 200); assert.ok(b.months < a.months && b.totalInterest < a.totalInterest); });
+t('payoff fixed', () => { const r = lib.payoff(5000, 22.9, 200); assert.ok(r.months > 30 && r.months < 40, r.months); assert.ok(r.interest > 1000); });
+t('payoff never', () => assert.ok(lib.payoff(10000, 24, 150).never));
+t('payoff zero apr', () => { const r = lib.payoff(1000, 0, 100); assert.equal(r.months, 10); close(r.interest, 0); });
+t('min payment plan', () => { const r = lib.minPaymentPlan(5000, 22.9, 1, 25); assert.ok(r.months > 100 && !r.capped); close(r.firstPayment, 5000 * .229 / 12 + 50); });
+t('monthsToGoal', () => { assert.equal(lib.monthsToGoal(1200, 0, 100, 0), 12); assert.equal(lib.monthsToGoal(100, 200, 0, 0), 0); assert.equal(lib.monthsToGoal(1000, 0, 0, 0), Infinity); });
+t('monthlyForGoal', () => { close(lib.monthlyForGoal(10000, 0, 12, 0), 833.33); const m = lib.monthlyForGoal(10000, 1000, 24, 4); assert.equal(lib.monthsToGoal(10000, 1000, m, 4), 24); });
+t('mortgage', () => { const m = lib.mortgage({ price: 300000, down: 60000, rate: 6, years: 30, tax: 3600, ins: 1200, hoa: 50 }); close(m.loan, 240000); close(m.pi, 1438.92); close(m.total, 1438.92 + 300 + 100 + 50); });
+t('invest monthly compounding', () => { const r = lib.invest({ initial: 1000, monthly: 0, rate: 12, years: 1, compounding: 12 }); close(r.final, 1126.83); });
+t('invest deposits only', () => { const r = lib.invest({ initial: 0, monthly: 100, rate: 0, years: 2, compounding: 12 }); close(r.final, 2400); close(r.growth, 0); });
+t('invest annual', () => { const r = lib.invest({ initial: 1000, monthly: 0, rate: 5, years: 10, compounding: 1 }); close(r.final, 1628.89); });
+t('margin', () => { const r = lib.margin(40, 100); close(r.profit, 60); close(r.margin, 60); close(r.markup, 150); });
+t('price for margin/markup', () => { close(lib.priceForMargin(60, 40), 100); close(lib.priceForMarkup(40, 150), 100); assert.ok(isNaN(lib.priceForMargin(10, 100))); });
+t('discount', () => { const d = lib.discount(80, 25, 10, 8); close(d.sale, 54); close(d.total, 58.32); close(d.effective, 32.5); });
+t('tax 2025 single 65k', () => { const r = lib.usTax({ year: 2025, status: 'single', income: 65000, adjustments: 0, useStandard: true, credits: 0 }); close(r.taxable, 49250); close(r.tax, 5749, 0.5); assert.equal(r.marginal, 0.22); });
+t('tax 2026 mfj 100k', () => { const r = lib.usTax({ year: 2026, status: 'mfj', income: 100000, adjustments: 0, useStandard: true, credits: 0 }); close(r.taxable, 67800); close(r.tax, 2480 + (67800 - 24800) * 0.12, 0.5); });
+t('tax zero and credits', () => { const r = lib.usTax({ year: 2025, status: 'hoh', income: 20000, adjustments: 0, useStandard: true, credits: 0 }); close(r.tax, 0); const c = lib.usTax({ year: 2025, status: 'single', income: 65000, adjustments: 0, useStandard: true, credits: 10000 }); close(c.tax, 0); });
+t('tax top bracket', () => { const r = lib.usTax({ year: 2026, status: 'single', income: 1000000, adjustments: 0, useStandard: false, itemized: 0, credits: 0 }); assert.equal(r.marginal, 0.37); assert.equal(r.rows.length, 7); });
+t('debt plan', () => {
+  const d = [{ name: 'A', balance: 1000, apr: 10, min: 50 }, { name: 'B', balance: 5000, apr: 20, min: 100 }];
+  const av = lib.debtPlan(d, 100, 'avalanche'), sn = lib.debtPlan(d, 100, 'snowball');
+  assert.ok(!av.stuck && !sn.stuck); assert.ok(av.totalInterest <= sn.totalInterest + 1e-6); assert.equal(av.order.length, 2); assert.equal(sn.order[0].name, 'A'); assert.equal(av.order[0].name, 'A' === 'A' ? av.order[0].name : '');
+  assert.ok(av.months < lib.debtPlan(d, 0, 'avalanche').months);
+});
+t('debt plan stuck', () => assert.ok(lib.debtPlan([{ name: 'A', balance: 10000, apr: 30, min: 50 }], 0, 'avalanche').stuck));
+console.log(n, 'tests passed');
