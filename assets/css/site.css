@@ -155,3 +155,11 @@ footer.site a{text-decoration:none;color:var(--muted)}footer.site a:hover{color:
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{header.site,footer.site,.about,.rel,.actions,.crumbs,.favtool{display:none!important}}
+
+/* ad space: one quiet, labelled block above the footer */
+.adslot{max-width:728px;margin:36px auto 0;padding:0 20px;text-align:center;clear:both}
+.adslot .adbar{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;opacity:.65;margin-bottom:6px}
+.adslot button{background:none;border:0;padding:6px 0;font:inherit;text-transform:none;letter-spacing:0;text-decoration:underline;cursor:pointer;color:inherit}
+.adslot.off .adbar{justify-content:center;gap:12px;text-transform:none;letter-spacing:0}
+.adslot.off ins{display:none}
+.adslot ins[data-ad-status="unfilled"]{display:none!important}

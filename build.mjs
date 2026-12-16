@@ -1,6 +1,7 @@
 // SmartTools Hub - static site builder.  Run:  node build.mjs
 // Generates index.html, tools/<slug>/index.html, about/, privacy/ and 404.html from assets/js/catalog.js.
 import fs from 'node:fs';
+import { adHtml, adsPrivacy, writeAdsTxt } from './ads.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +53,7 @@ function header(p, home) {
 
 function footer(p) {
   const col = ids => ids.map(id => `<li><a href="${p}#${id}">${catBy[id].name}</a></li>`).join('');
-  return `<footer class="site"><div class="wrap">
+  return `${adHtml(p)}<footer class="site"><div class="wrap">
   <div class="fg">
     <div><a class="logo" href="${p || './'}" style="margin-bottom:10px"><b><i class="icon-wrench" aria-hidden="true"></i></b>SmartTools<em>Hub</em></a><p style="max-width:34ch;margin:0">Free online tools for documents, images, money, careers and creators.</p></div>
     <div><h5>Tools</h5><ul>${col(['pdf', 'image', 'writing'])}</ul></div>
@@ -197,10 +198,12 @@ page('privacy/index.html', 'Privacy', 'How SmartTools Hub handles your files and
 <h2 style="font-family:var(--display)">Saved in your browser</h2>
 <p>To remember your favorites, recently used tools, theme and some drafts (like a resume or a budget), the site uses your browser’s local storage. This data stays on your device and is cleared when you clear your browser data.</p>
 <h2 style="font-family:var(--display)">Fonts and analytics</h2>
-<p>Pages load fonts from Google Fonts, which may log your visit. If analytics or advertising are added to the site in future, this page will be updated to say so before they are switched on.</p>`, '../');
+<p>Pages load fonts from Google Fonts, which may log your visit. If analytics or advertising are added to the site in future, this page will be updated to say so before they are switched on.</p>
+${adsPrivacy}`, '../');
 write('404.html', head({ title: `Page not found | ${SITE}`, desc: 'Page not found.', p: '/' }) + `\n${header('/', false)}\n<main class="wrap" style="padding:60px 20px;text-align:center"><h1 style="font-family:var(--display)">That page does not exist</h1><p><a class="btn primary" href="/">See all tools</a></p></main>\n${footer('/')}\n<script src="/assets/js/core.js"></script>\n</body>\n</html>\n`);
 const ORIGIN = process.env.SITE_URL || 'https://smarttools-hub.mannohydra.workers.dev';
 const urls = ['/', '/about/', '/privacy/', ...TOOLS.map(t => '/tools/' + t.slug + '/')];
 write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map(u => '<url><loc>' + ORIGIN + u + '</loc></url>').join('\n') + '\n</urlset>\n');
 write('robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
+writeAdsTxt(new URL('./', import.meta.url));
 console.log('Built', TOOLS.length, 'tool pages + home, about, privacy, 404');
