@@ -199,5 +199,8 @@ page('privacy/index.html', 'Privacy', 'How SmartTools Hub handles your files and
 <h2 style="font-family:var(--display)">Fonts and analytics</h2>
 <p>Pages load fonts from Google Fonts, which may log your visit. If analytics or advertising are added to the site in future, this page will be updated to say so before they are switched on.</p>`, '../');
 write('404.html', head({ title: `Page not found | ${SITE}`, desc: 'Page not found.', p: '/' }) + `\n${header('/', false)}\n<main class="wrap" style="padding:60px 20px;text-align:center"><h1 style="font-family:var(--display)">That page does not exist</h1><p><a class="btn primary" href="/">See all tools</a></p></main>\n${footer('/')}\n<script src="/assets/js/core.js"></script>\n</body>\n</html>\n`);
-write('robots.txt', 'User-agent: *\nAllow: /\n');
+const ORIGIN = process.env.SITE_URL || 'https://smarttools-hub.mannohydra.workers.dev';
+const urls = ['/', '/about/', '/privacy/', ...TOOLS.map(t => '/tools/' + t.slug + '/')];
+write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map(u => '<url><loc>' + ORIGIN + u + '</loc></url>').join('\n') + '\n</urlset>\n');
+write('robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
 console.log('Built', TOOLS.length, 'tool pages + home, about, privacy, 404');

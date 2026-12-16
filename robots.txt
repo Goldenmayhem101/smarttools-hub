@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://smarttools-hub.mannohydra.workers.dev/sitemap.xml
