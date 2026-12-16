@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { loadGroup } from './load.mjs';
+const lib = loadGroup('image', { TextEncoder });
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+t('scaleToFit', () => { assert.deepEqual({ ...lib.scaleToFit(4000, 2000, 1000) }, { w: 1000, h: 500 }); assert.deepEqual({ ...lib.scaleToFit(500, 300, 1000) }, { w: 500, h: 300 }); assert.deepEqual({ ...lib.scaleToFit(500, 300, 0) }, { w: 500, h: 300 }); });
+t('hex/rgb', () => { assert.deepEqual([...lib.hexToRgb('#ff8000')], [255, 128, 0]); assert.equal(lib.hexToRgb('zzz'), null); assert.equal(lib.rgbToHex(255, 128, 0), '#ff8000'); assert.equal(lib.rgbToHex(300, -5, 0.4), '#ff0000'); });
+t('hsl roundtrip', () => { for (const hx of ['#1d63ed', '#ff0000', '#00ff00', '#808080', '#fedcba']) { const r = lib.hexToRgb(hx), p = lib.rgbToHsl(...r), b = lib.hslToRgb(...p); assert.equal(lib.rgbToHex(...b), hx); } });
+t('harmony', () => { for (const k of ['analogous', 'complementary', 'triadic', 'split', 'tetradic', 'mono']) { const p = lib.harmony('#1d63ed', k); assert.equal(p.length, 5); p.forEach(c => assert.match(c, /^#[0-9a-f]{6}$/)); } assert.equal(lib.harmony('#1d63ed', 'analogous')[2], '#1d63ed'); assert.equal(lib.harmony('nope', 'triadic').length, 5); });
+t('extractColors', () => { const d = new Uint8ClampedArray(400 * 4); for (let i = 0; i < 400; i++) { const red = i < 300; d.set(red ? [250, 10, 10, 255] : [10, 10, 250, 255], i * 4); } const c = lib.extractColors(d, 2); assert.equal(c[0], '#fa0a0a'); assert.equal(c[1], '#0a0afa'); assert.deepEqual(lib.extractColors(new Uint8ClampedArray(8), 3), []); });
+t('textOn', () => { assert.equal(lib.textOn('#ffffff'), '#10182a'); assert.equal(lib.textOn('#000000'), '#ffffff'); });
+t('collageCells', () => { const c = lib.collageCells([[0, 0, .5, 1], [.5, 0, .5, 1]], 1000, 1000, 20); assert.equal(c[0].x, 20); assert.equal(c[0].w, 470); assert.equal(c[1].x, 510); assert.equal(c[1].w, 470); assert.equal(c[0].h, 960); });
+t('wrapLines', () => { const ctx = { measureText: s => ({ width: s.length * 10 }) }; assert.deepEqual(lib.wrapLines(ctx, 'aaa bbb ccc', 70), ['aaa bbb', 'ccc']); assert.deepEqual(lib.wrapLines(ctx, 'supercalifragilistic', 50), ['supercalifragilistic']); assert.deepEqual(lib.wrapLines(ctx, 'a\nb', 50), ['a', 'b']); });
+console.log(n, 'tests passed');
