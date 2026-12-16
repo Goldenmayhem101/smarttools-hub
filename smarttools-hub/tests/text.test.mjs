@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { loadGroup } from './load.mjs';
+const lib = loadGroup('text');
+const deepEq = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+t('count words', () => { const c = lib.countText("Hello world. It's a well-known fact!\n\nNew para."); assert.equal(c.words, 8); assert.equal(c.paragraphs, 2); assert.equal(c.sentences, 3); });
+t('count empty', () => { const c = lib.countText(''); assert.equal(c.words, 0); assert.equal(c.sentences, 0); });
+t('case title', () => assert.equal(lib.convertCase.title('the lord of the rings'), 'The Lord of the Rings'));
+t('case sentence', () => assert.equal(lib.convertCase.sentence('hello there. i am here! ok'), 'Hello there. I am here! Ok'));
+t('case camel/snake/kebab', () => { assert.equal(lib.convertCase.camel('Hello big world'), 'helloBigWorld'); assert.equal(lib.convertCase.snake('Hello big world'), 'hello_big_world'); assert.equal(lib.convertCase.kebab('Hello big world'), 'hello-big-world'); assert.equal(lib.convertCase.constant('hello big'), 'HELLO_BIG'); assert.equal(lib.convertCase.pascal('hello big'), 'HelloBig'); });
+t('password sets', () => { for (let i = 0; i < 200; i++) { const r = lib.genPassword({ length: 12, lower: 1, upper: 1, digits: 1, symbols: 1 }); assert.equal(r.text.length, 12); assert.match(r.text, /[a-z]/); assert.match(r.text, /[A-Z]/); assert.match(r.text, /\d/); assert.match(r.text, /[^A-Za-z0-9]/); } });
+t('password no ambiguous', () => { for (let i = 0; i < 300; i++) assert.doesNotMatch(lib.genPassword({ length: 40, lower: 1, upper: 1, digits: 1, noAmbig: 1 }).text, /[Il1O0o]/); });
+t('password needs a set', () => assert.throws(() => lib.genPassword({ length: 10 })));
+t('password entropy', () => { const r = lib.genPassword({ length: 10, digits: 1 }); assert.ok(Math.abs(r.bits - 10 * Math.log2(10)) < 1e-9); });
+t('passphrase', () => { const r = lib.genPassphrase({ words: 5, sep: '-', cap: true, number: true }); assert.equal(r.text.split('-').length, 6); assert.ok(r.bits > 40); assert.ok(lib.wordCount >= 256); });
+t('qr payloads', () => { assert.equal(lib.qrPayload('wifi', { ssid: 'My;Net', pass: 'p:w', sec: 'WPA' }), String.raw`WIFI:T:WPA;S:My\;Net;P:p\:w;;`); assert.equal(lib.qrPayload('phone', { phone: '+1 (555) 123-4567' }), 'tel:+15551234567'); assert.equal(lib.qrPayload('email', { to: 'a@b.com', subject: 'Hi there' }), 'mailto:a@b.com?subject=Hi%20there'); });
+
+const kinds = txt => lib.checkGrammar(txt).map(i => i.type + ':' + txt.slice(i.start, i.end));
+t('grammar repeated', () => assert.ok(kinds('This is is a test.').includes('Repeated word:is is')));
+t('grammar a/an', () => { assert.ok(kinds('I ate a apple today.').includes('Article:a')); assert.ok(kinds('He is an dog owner.').some(x => x.startsWith('Article'))); deepEq(kinds('It took an hour in a university.').filter(x => x.startsWith('Article')), []); });
+t('grammar lowercase i', () => { assert.ok(kinds('Today i went home.').includes('Capitalization:i')); assert.ok(kinds("Maybe i'm late.").includes('Capitalization:i')); deepEq(kinds('Use the i-th item in a list.').filter(x => x.startsWith('Capitalization')), []); });
+t('grammar sentence caps', () => assert.ok(kinds('It is fine. but this is not.').includes('Capitalization:but')));
+t('grammar spacing', () => { assert.ok(kinds('Hello  world.').some(x => x.startsWith('Spacing'))); assert.ok(kinds('Hello , world.').some(x => x.startsWith('Spacing'))); assert.ok(kinds('Hello,world.').some(x => x.startsWith('Spacing'))); });
+t('grammar skips urls/numbers', () => { deepEq(lib.checkGrammar('Visit https://a.com/x,y or mail me@site.com now. It costs 1,000 at 10:30.'), []); });
+t('grammar confused', () => { const k = kinds('I could of gone, alot of times, definately.'); assert.ok(k.includes('Word choice:could of')); assert.ok(k.includes('Word choice:alot')); assert.ok(k.includes('Word choice:definately')); });
+t('grammar clean text', () => deepEq(lib.checkGrammar('The quick brown fox jumps over the lazy dog. It was a fine day.'), []));
+t('grammar apply fix keeps case', () => { const i = lib.checkGrammar('Alot of people agree.')[0]; assert.equal(i.fix, 'A lot'); });
+t('grammar unbalanced', () => assert.ok(lib.checkGrammar('This (is open. And more words here to be fine.').some(i => i.message.includes('Unmatched'))));
+console.log(n, 'tests passed');
